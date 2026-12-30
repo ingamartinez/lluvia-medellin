@@ -1,0 +1,627 @@
+:root {
+  --bg: #070a0f;
+  --panel: #0f141c;
+  --panel-2: #151c27;
+  --line: #222c3a;
+  --text: #e8eef6;
+  --muted: #8595a8;
+  --accent: #4ec9b0;
+  --ok: #3ddc97;
+  --warn: #f5c451;
+  --bad: #ff6b6b;
+  --radius: 10px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* ---------- barra superior ---------- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
+  background: linear-gradient(180deg, #0d1219, #0a0e14);
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+  /* Leaflet usa elementos posicionados: sin esto el mapa pinta sobre la barra. */
+  position: relative;
+  z-index: 600;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brand strong {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.brand span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.status .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: 0 0 auto;
+}
+
+.status[data-status="ok"] {
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  color: var(--ok);
+}
+.status[data-status="ok"] .dot {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent);
+}
+
+.status[data-status="degraded"] {
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--warn);
+}
+.status[data-status="degraded"] .dot {
+  background: var(--warn);
+}
+
+.status[data-status="stale"],
+.status[data-status="unavailable"] {
+  border-color: color-mix(in srgb, var(--bad) 50%, transparent);
+  color: var(--bad);
+}
+.status[data-status="stale"] .dot,
+.status[data-status="unavailable"] .dot {
+  background: var(--bad);
+}
+
+.status .refresh {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.status .refresh:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.status .refresh:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- mapa ---------- */
+
+.mapwrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  /* Contiene los panes de Leaflet: sin esto los tiles sangran fuera del mapa. */
+  overflow: hidden;
+  z-index: 1;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #0b0f15;
+}
+
+.map.dimmed .leaflet-image-layer {
+  opacity: 0.25 !important;
+  filter: grayscale(0.7);
+}
+
+.leaflet-container {
+  background: #0b0f15;
+  font-family: inherit;
+}
+
+.leaflet-control-attribution {
+  background: rgba(7, 10, 15, 0.82) !important;
+  color: var(--muted) !important;
+  font-size: 10.5px !important;
+}
+.leaflet-control-attribution a {
+  color: var(--accent) !important;
+}
+
+/* aviso flotante cuando el dato no es confiable */
+.warning {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 500;
+  max-width: min(560px, calc(100% - 32px));
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: rgba(60, 16, 20, 0.94);
+  border: 1px solid color-mix(in srgb, var(--bad) 55%, transparent);
+  color: #ffd9d9;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+  backdrop-filter: blur(6px);
+}
+
+/* marca de agua del frame actual */
+.frame-tag {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 500;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(7, 10, 15, 0.85);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--text);
+  pointer-events: none;
+}
+
+/* ---------- resumen textual del barrido ---------- */
+
+.summary {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 6px 16px;
+  background: #0a0e14;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+  /* Una línea: el resumen nunca empuja el mapa ni rompe el header. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  position: relative;
+  z-index: 600;
+}
+
+.summary[data-state="ready"] {
+  color: var(--text);
+}
+
+.summary[data-state="error"] {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* ---------- leyenda de reflectividad ---------- */
+
+.legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 500;
+  width: 196px;
+  padding: 7px 10px 5px;
+  border-radius: var(--radius);
+  background: rgba(7, 10, 15, 0.85);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  backdrop-filter: blur(6px);
+  /* Informativa: el arrastre del mapa debe pasar de largo. */
+  pointer-events: none;
+}
+
+.legend-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.legend-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+
+.legend-note {
+  font-size: 9px;
+  font-style: italic;
+  opacity: 0.8;
+}
+
+.legend-bar {
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+.legend-ticks {
+  position: relative;
+  height: 12px;
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.legend-tick {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.legend-tick[data-align="start"] {
+  transform: translateX(0);
+}
+
+.legend-tick[data-align="end"] {
+  transform: translateX(-100%);
+}
+
+/* Nota IR: ocupa el lugar de la rampa cuando la fuente es el satélite, porque
+   una imagen infrarroja no es reflectividad y no tiene escala en dBZ. */
+.legend.legend-ir {
+  width: auto;
+  max-width: 244px;
+  padding: 8px 10px;
+}
+
+.legend-ir-text {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+/* ---------- controles ---------- */
+
+.controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  background: linear-gradient(0deg, #0d1219, #0a0e14);
+  border-top: 1px solid var(--line);
+  position: relative;
+  z-index: 600;
+}
+
+.play {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.play:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: #17222e;
+}
+.play:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.play svg {
+  width: 15px;
+  height: 15px;
+  fill: var(--text);
+}
+
+.timeline {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.timeline input[type="range"] {
+  width: 100%;
+  margin: 0;
+  height: 22px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.timeline input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.timeline input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #071009;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.timeline input[type="range"]:disabled::-webkit-slider-thumb {
+  background: var(--muted);
+  box-shadow: none;
+}
+
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+
+.field label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.field select {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 12.5px;
+  cursor: pointer;
+  min-width: 82px;
+}
+.field select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.meta {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: right;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- móvil ---------- */
+
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  .status {
+    margin-left: 0;
+    font-size: 11.5px;
+    padding: 5px 10px;
+  }
+  .controls {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .timeline {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .meta {
+    display: none;
+  }
+  .summary {
+    padding: 6px 12px;
+    font-size: 11px;
+    /* En móvil preferimos dos líneas antes que un texto cortado. */
+    white-space: normal;
+  }
+  .legend {
+    left: 10px;
+    /* Los controles viven fuera del mapa (footer), pero la atribución de
+       Leaflet sí ocupa la esquina inferior: la leyenda se sube para no
+       taparla cuando el texto se parte en dos líneas. */
+    bottom: 28px;
+    width: 132px;
+    padding: 6px 8px 4px;
+  }
+  .legend-title {
+    font-size: 9.5px;
+  }
+  .legend-note {
+    font-size: 8.5px;
+  }
+  .legend.legend-ir {
+    max-width: 168px;
+    padding: 6px 8px;
+  }
+  .legend-ir-text {
+    font-size: 10px;
+  }
+  .legend-ticks {
+    font-size: 9px;
+  }
+  /* Menos marcas para que la barra siga legible en pantallas angostas. */
+  .legend-tick[data-minor="true"] {
+    display: none;
+  }
+}
+
+/* El barrido trae anillos de rango y radiales en gris translúcido.
+   Saturar separa el eco real (coloreado) del ruido estructural. */
+.radar-overlay {
+  filter: saturate(2.1) contrast(1.05);
+}
+
+/* Ese filtro está calibrado para el radar; sobre la imagen IR distorsionaría
+   los tonos (que son la información: frío = nube alta), así que se desactiva. */
+.map[data-source="goes"] .radar-overlay {
+  filter: none;
+}
+
+/* ---------- pluviómetros ---------- */
+
+.pluvio-toggle {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+.pluvio-toggle input {
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.pluvio-toggle:hover {
+  color: var(--text);
+}
+
+.leaflet-tooltip.pluvio-tip-wrap {
+  background: #0d1219;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  padding: 6px 8px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.leaflet-tooltip-top.pluvio-tip-wrap::before {
+  border-top-color: #0d1219;
+}
+.leaflet-tooltip-bottom.pluvio-tip-wrap::before {
+  border-bottom-color: #0d1219;
+}
+.leaflet-tooltip-left.pluvio-tip-wrap::before {
+  border-left-color: #0d1219;
+}
+.leaflet-tooltip-right.pluvio-tip-wrap::before {
+  border-right-color: #0d1219;
+}
+.pluvio-tip-title {
+  display: block;
+  color: #fff;
+  font-weight: 600;
+  margin-bottom: 1px;
+}
+.pluvio-tip-place {
+  color: var(--muted);
+  font-size: 10px;
+  margin-bottom: 2px;
+}
+.pluvio-tip-sub {
+  color: var(--muted);
+  font-size: 10px;
+  margin-top: 2px;
+}
+
+.leaflet-popup.pluvio-popup-wrap .leaflet-popup-content-wrapper {
+  background: #0d1219;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+}
+.leaflet-popup.pluvio-popup-wrap .leaflet-popup-tip {
+  background: #0d1219;
+  border: 1px solid var(--line);
+}
+.leaflet-popup.pluvio-popup-wrap .leaflet-popup-content {
+  margin: 8px 10px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.pluvio-popup-title {
+  display: block;
+  color: #fff;
+  font-weight: 600;
+}
+.pluvio-popup-place {
+  color: var(--muted);
+  margin-bottom: 6px;
+  font-size: 10.5px;
+}
+.pluvio-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+.pluvio-row span {
+  color: var(--muted);
+}
+.pluvio-row strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pluvio-popup-updated {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 10px;
+}
